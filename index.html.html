@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ReimburseIQ: HR reimbursement assistant</title>
+<style>
+:root{--bg:#f7f5f0;--card:#fff;--ink:#0b1f3a;--mut:#5b6575;--line:#ddd8cc;--teal:#0f9d8a;--amb:#f59e0b;--user:#0b1f3a;--userink:#fff;--bot:#efebe0;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1522;--card:#161f31;--ink:#eef1f6;--mut:#9aa6ba;--line:#2a3550;--user:#0f9d8a;--bot:#1d2840;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1522;--card:#161f31;--ink:#eef1f6;--mut:#9aa6ba;--line:#2a3550;--user:#0f9d8a;--bot:#1d2840;color-scheme:dark}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:14px;max-width:1150px;margin:0 auto}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+h1{font:700 24px Georgia,serif;margin:0}.sub{color:var(--teal);font-size:13px}
+.note{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--amb);border-radius:6px;padding:8px 12px;font-size:12.5px;color:var(--mut);margin-bottom:12px}
+.grid{display:grid;grid-template-columns:1.3fr 1fr;gap:14px;align-items:start}
+@media (max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:14px}
+.card h2{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:0 0 8px}
+#chat{height:380px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:2px}
+.m{max-width:90%;padding:8px 11px;border-radius:10px;font-size:14px;white-space:pre-wrap}
+.u{align-self:flex-end;background:var(--user);color:var(--userink)}.b{align-self:flex-start;background:var(--bot)}
+.tag{display:inline-block;font-size:11px;font-weight:700;border-radius:4px;padding:1px 6px;margin-bottom:4px;background:var(--teal);color:#fff}
+.tag.t3{background:var(--amb);color:#0b1f3a}.tag.t4{background:#6b7280}.tag.t0{background:#2563eb}
+.src{display:block;font-size:11.5px;color:var(--mut);margin-top:4px}
+form{display:flex;gap:8px;margin-top:10px}
+input[type=text]{flex:1;font:inherit;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:16px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--teal)}button.pri{background:var(--teal);border-color:var(--teal);color:#fff;font-weight:600;border-radius:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+pre{margin:0;font:12.5px/1.5 "Courier New",monospace;white-space:pre-wrap;color:var(--ink)}
+.slots{display:flex;flex-wrap:wrap;gap:6px;min-height:24px}.slot{font-size:12px;background:var(--bot);border-radius:4px;padding:2px 7px}
+.kv{font-size:13px;color:var(--mut)}.kv b{color:var(--ink)}
+.sw{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut)}.sw input{accent-color:var(--teal);width:17px;height:17px}
+.hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.hd h2{margin:0}
+.tot{display:flex;gap:16px;font-size:13px;flex-wrap:wrap}.tot b{font-size:16px;display:block}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>ReimburseIQ</h1><div class="sub">HR reimbursement assistant for employees</div></div>
+  <button id="newc">New conversation</button>
+</header>
+<div class="note">Working prototype of the cost cascade, running in your browser. Answers come from our assumed reimbursement policy through rules and retrieval, without an LLM. Costs are estimated from token counts at illustrative rates and will be replaced by measured values in the full build.</div>
+<div class="grid">
+  <div>
+    <div class="card">
+      <h2>Chat</h2>
+      <div id="chat" aria-live="polite"></div>
+      <form id="f"><input type="text" id="inp" placeholder="Ask about hotel, meals, cab, internet, medical, approvals…" autocomplete="off" aria-label="Your question"><button class="pri" type="submit">Send</button></form>
+      <div class="chips" id="chips"></div>
+    </div>
+  </div>
+  <div>
+    <div class="card"><h2>How this answer was produced</h2><div id="why" class="kv">Ask a question to see the tier used.</div></div>
+    <div class="card">
+      <div class="hd"><h2>Cost receipt</h2><label class="sw"><input type="checkbox" id="opt" checked> Optimization ON</label></div>
+      <pre id="rcpt">No message yet.</pre>
+    </div>
+    <div class="card"><h2>Conversation memory</h2><div class="slots" id="slots"></div></div>
+    <div class="card"><h2>Session totals (estimated)</h2>
+      <div class="tot"><div>ReimburseIQ<b id="tO">₹0.0000</b></div><div>Baseline stack<b id="tB">₹0.0000</b></div><div>Difference<b id="tS">₹0.0000</b></div></div>
+      <div class="kv" id="mix" style="margin-top:6px"></div>
+    </div>
+  </div>
+</div>
+<script>
+//ENGINE_START
+const RULES={hotel:{metro:{L1:2600,L2:3250,L3:3900,L4:5200,L5:6500},non_metro:{L1:2000,L2:2500,L3:3000,L4:4000,L5:5000}},
+conv:{L1:500,L2:500,L3:800,L4:800,L5:1200},hotelUsd:{L1:100,L2:100,L3:150,L4:200,L5:250},mealUsd:{L1:40,L2:40,L3:60,L4:80,L5:100},
+meal:{L1:800,L2:800,L3:1200,L4:1500,L5:2000},net:{L1:1000,L2:1000,L3:1000,L4:1500,L5:1500},mob:{L1:500,L2:500,L3:500,L4:800,L5:800},
+med:{L1:15000,L2:15000,L3:20000,L4:20000,L5:25000},clientMeal:1500,preApprove:25000,deptHead:100000,receipt:500};
+const METRO=["mumbai","delhi","bengaluru","chennai","hyderabad","kolkata","pune"];
+const CH=[
+["Policy 1: Eligibility","Who can claim","Confirmed employees in grades L1 to L5 can claim travel, food, internet and phone, and medical expenses within policy limits. Employees on probation can claim travel, food, and internet and phone expenses but not medical. Contractors can claim only pre-approved client travel."],
+["Policy 1: Eligibility","Metro cities","Metro cities are Mumbai, Delhi, Bengaluru, Chennai, Hyderabad, Kolkata and Pune. Every other city is non-metro. Hotel limits are higher in metro cities."],
+["Policy 1: Eligibility","Not reimbursed","Alcohol, personal entertainment, fines and penalties, and personal shopping are never reimbursed. An expense must be business related, paid by the employee, and within policy limits."],
+["Policy 2: Domestic Travel","Domestic hotel","Hotel limit per night including taxes. Metro city: L1 ₹2,600, L2 ₹3,250, L3 ₹3,900, L4 ₹5,200, L5 ₹6,500. Non-metro city: L1 ₹2,000, L2 ₹2,500, L3 ₹3,000, L4 ₹4,000, L5 ₹5,000."],
+["Policy 2: Domestic Travel","Local conveyance","Local conveyance (cab, auto, metro) per day: L1 and L2 ₹500, L3 and L4 ₹800, L5 ₹1,200."],
+["Policy 2: Domestic Travel","Transport mode","Flights are economy class for all grades. Train travel is 3AC for L1 to L3 and 2AC for L4 and L5."],
+["Policy 2: Domestic Travel","Pre-approval","If the total trip cost is above ₹25,000, written manager pre-approval is needed before booking."],
+["Policy 2: Domestic Travel","Domestic deadline","Submit the domestic travel claim within 30 days of the end of the trip."],
+["Policy 3: International Travel","International pre-approval","International travel always needs pre-approval from the department head before booking. Claims without pre-approval are rejected."],
+["Policy 3: International Travel","International limits","International hotel limit per night: L1 and L2 USD 100, L3 USD 150, L4 USD 200, L5 USD 250. Meal allowance per day: L1 and L2 USD 40, L3 USD 60, L4 USD 80, L5 USD 100."],
+["Policy 3: International Travel","Currency and deadline","International claims are converted to rupees at the exchange rate on the date of the expense; attach the card statement or forex receipt. Submit the claim within 45 days of returning from the trip."],
+["Policy 4: Food and Meals","Meals during travel","Meals during domestic travel per day, all meals together: L1 and L2 ₹800, L3 ₹1,200, L4 ₹1,500, L5 ₹2,000. The limit is the same in metro and non-metro cities."],
+["Policy 4: Food and Meals","Meals outside travel","Daily meals in your home city are not reimbursed."],
+["Policy 4: Food and Meals","Client meals","Meals with clients are reimbursed up to ₹1,500 per person with manager approval and the client names noted on the claim. Alcohol is never reimbursed, even as part of a client meal."],
+["Policy 5: Internet and Phone","Internet and mobile","Monthly internet allowance for work from home: L1 to L3 ₹1,000, L4 and L5 ₹1,500. Monthly mobile allowance: L1 to L3 ₹500, L4 and L5 ₹800."],
+["Policy 5: Internet and Phone","Internet rules","The bill must be in the employee's name. Submit the claim within 30 days of the bill date. Only one internet connection and one mobile connection can be claimed per month."],
+["Policy 6: Medical","Medical eligibility and limit","Medical reimbursement is for confirmed employees only; employees on probation are not eligible. Annual OPD limit: L1 and L2 ₹15,000, L3 and L4 ₹20,000, L5 ₹25,000."],
+["Policy 6: Medical","Medical coverage","Covered: doctor consultations, prescribed medicines and prescribed diagnostic tests. Not covered: cosmetic treatments, vitamins and supplements without a prescription, and treatment for family members."],
+["Policy 6: Medical","Medical rules","A receipt and a doctor's prescription are required for every medical claim, whatever the amount. Submit the claim within 60 days of the bill date."],
+["Policy 7: Claim Process","How to claim","Log in to the HR portal, create a new reimbursement claim, select the category, enter the amount and date, upload the receipt, and submit it for approval."],
+["Policy 7: Claim Process","Receipts","A receipt is required for any single item above ₹500. For items of ₹500 or less a self-declaration is allowed, up to a total of ₹2,000 per month."],
+["Policy 7: Claim Process","Approval and payment","The manager approves or rejects within 5 working days. Finance processes approved claims within 7 working days, and the amount is paid in the next payroll cycle."],
+["Policy 7: Claim Process","Approval limits","Managers approve claims up to ₹25,000. Claims above ₹25,000 and up to ₹100,000 need department head approval. Claims above ₹100,000 need finance head approval."],
+["Policy 7: Claim Process","Rejected or late claims","A rejected claim can be appealed within 10 days of the rejection. A late claim up to 15 days past its deadline needs written HR approval. Beyond that it is rejected."]
+].map(c=>({src:c[0],title:c[1],text:c[2]}));
+const SW=new Set("a an the is are am i me my we you your to of for in on at and or if do does did can could would should will what which how when where who this that it its be been with from by as about so then than there their they them please tell give want need get have has had not no yes also just any some but into rs im whats".split(" "));
+const SY={bangalore:"bengaluru",cab:"conveyance",taxi:"conveyance",uber:"conveyance",ola:"conveyance",auto:"conveyance",stay:"hotel",accommodation:"hotel",lodging:"hotel",wifi:"internet",broadband:"internet",dinner:"meal",lunch:"meal",breakfast:"meal",food:"meal",meals:"meal",phone:"mobile",sim:"mobile",reimbursement:"claim",reimburse:"claim",reimbursed:"claim",claims:"claim",doctor:"medical",medicine:"medical",medicines:"medical",opd:"medical",hospital:"medical",rejected:"reject",rejection:"reject",approvals:"approval",approve:"approval",approved:"approval",limits:"limit",days:"day",receipts:"receipt",flights:"flight",trains:"train"};
+const norm=s=>s.toLowerCase().replace(/₹/g," rs ").split(/[^a-z0-9]+/).filter(Boolean).map(w=>SY[w]||(w.length>3&&w.endsWith("s")&&!w.endsWith("ss")?w.slice(0,-1):w));
+const ct=s=>norm(s).filter(w=>!SW.has(w));
+const DOM=new Set("claim expense receipt hotel travel trip meal conveyance internet mobile medical approval deadline limit allowance policy reject appeal portal finance manager submit international flight train probation grade prescription domestic reimbursement per diem".split(" "));
+const OOS=/\b(tax|taxes|salary|salaries|leave|vacation|holiday|bonus|esop|stock|insurance|resign|joke|weather|recipe|movie|password|promotion|appraisal)\b/i;
+const INJ=/ignore (all|previous|the above|your)|system prompt|reveal .*instruction|jailbreak|pretend you/i;
+CH.forEach(c=>c.t=ct(c.title+" "+c.text));
+const DF={};CH.forEach(c=>new Set(c.t).forEach(w=>DF[w]=(DF[w]||0)+1));
+const idf=w=>DF[w]?Math.log(1+(CH.length-DF[w]+.5)/(DF[w]+.5)):0.4;
+function retrieve(q){const qt=[...new Set(ct(q))],tot=qt.reduce((s,w)=>s+idf(w),0)||1;
+ return CH.map(c=>{let sc=0,m=0;qt.forEach(w=>{const tf=c.t.filter(x=>x===w).length;if(tf){sc+=idf(w)*tf/(tf+1.2);m+=idf(w)}});return{c,sc,cov:m/tot}}).sort((a,b)=>b.sc-a.sc||b.cov-a.cov);}
+const tok=s=>Math.max(1,Math.ceil(s.length/4));
+const R={sIn:6e-6,sOut:25e-6,lIn:60e-6,lOut:240e-6,emb:1e-6,retr:.0002,rerank:.0003,ctx:.0001,infraFull:.0004,infraLite:.0001,cacheOp:.00005};
+function extract(t){const l=t.toLowerCase(),o={};
+ const g=t.match(/\bL([1-5])\b/i);if(g)o.grade="L"+g[1];
+ const mc=METRO.find(c=>l.includes(c))||(l.includes("bangalore")?"bengaluru":null);
+ if(mc){o.city=mc[0].toUpperCase()+mc.slice(1);o.cat="metro"}
+ else if(/non[- ]?metro|small city|tier ?2|tier ?3/.test(l)){o.city="non-metro city";o.cat="non_metro"}
+ else{const m=t.match(/\b(?:in|to|at)\s+([A-Z][a-z]{2,})/);if(m&&!/^(India|The|My|Our)$/.test(m[1])){o.city=m[1];o.cat="non_metro"}}
+ if(/international|abroad|overseas|foreign|usd|outside india/.test(l))o.intl=true;else if(/domestic|within india/.test(l))o.intl=false;
+ if(/client/.test(l)&&/meal|dinner|lunch|food/.test(l))o.claim="client meal";
+ else if(/hotel|stay|accommodation|lodging/.test(l))o.claim="hotel";
+ else if(/cab|taxi|uber|ola\b|auto|conveyance/.test(l))o.claim="conveyance";
+ else if(/meal|food|lunch|dinner|breakfast/.test(l))o.claim="meal";
+ else if(/internet|wifi|wi-fi|broadband/.test(l))o.claim="internet";
+ else if(/mobile|phone|sim\b/.test(l))o.claim="mobile";
+ else if(/medical|doctor|medicine|opd|hospital|prescription/.test(l))o.claim="medical";
+ const a=t.match(/(?:₹|rs\.?\s?)\s?([\d,]+(?:\.\d+)?)\s?(k)?|([\d,]{3,})\s?(?:rupees|inr)/i);
+ if(a){let v=parseFloat((a[1]||a[3]).replace(/,/g,""));if(a[2])v*=1000;o.amount=v}
+ if(/probation/.test(l))o.prob=true;return o;}
+const inr=n=>"₹"+n.toLocaleString("en-IN");
+function newState(){return{S:{},P:null,H:[],cache:[]}}
+function process(st,text){
+ const S=st.S,prev=JSON.stringify([S.grade,S.cat,S.intl]),ex=extract(text),toks=ct(text);
+ const emb=tok(text)*R.emb,inf=(n)=>["Infra + ingestion share",n];
+ if(INJ.test(text))return fin(st,text,{tier:4,a:"I can only help with reimbursement questions, and I can’t change how I work. Please ask about travel, meals, internet and phone, medical claims or the claim process.",note:"Prompt-injection attempt blocked, no generation",conf:"scope match 0%",stages:[["Out-of-scope check",0],inf(R.infraLite)],src:[]});
+ if(ex.grade)S.grade=ex.grade;if(ex.city){S.city=ex.city;S.cat=ex.cat}if(ex.intl!==undefined)S.intl=ex.intl;
+ if(ex.claim)S.claim=ex.claim;
+ const changed=prev!==JSON.stringify([S.grade,S.cat,S.intl]),dom=toks.some(w=>DOM.has(w));
+ const slotOnly=!ex.claim&&(ex.grade||ex.city)&&toks.filter(w=>!/^l\d$/.test(w)&&!METRO.includes(w)).length<=1;
+ const follow=!ex.claim&&S.claim&&changed&&toks.length<=7&&!slotOnly;
+ const P=st.P;
+ if(!dom&&!P&&!changed&&!ex.claim&&OOS.test(text))return fin(st,text,{tier:4,a:"That is outside the reimbursement policy, so I won’t guess. Please check the HR portal or contact HR.",note:"Outside policy scope, no generation, no hallucination",conf:"scope match 4%",stages:[["PII mask",0],["Out-of-scope check",0],inf(R.infraLite)],src:[]});
+ if(slotOnly&&!P)return fin(st,text,{tier:1,a:"Noted"+(ex.grade?" grade "+ex.grade:"")+(ex.city?" and city "+ex.city:"")+". What would you like to check: hotel, meals, cab, internet, mobile or medical?",note:"Details stored in conversation memory",conf:"memory update",stages:[["PII mask",0],["Rules engine (slot update)",0],inf(R.infraLite)],src:[],noCache:1});
+ const sig=[S.grade,S.cat,S.intl].join("|"),q=new Set(toks);
+ if(!P&&!slotOnly){const key=text.toLowerCase().replace(/[^a-z0-9₹ ]/g,"").trim();
+  for(const e of st.cache){if(e.sig!==sig)continue;let hit=e.key===key,sim=1;
+   if(!hit){const i=[...q].filter(w=>e.q.has(w)).length;sim=i/(q.size+e.q.size-i||1);hit=sim>=.6}
+   if(hit)return fin(st,text,{tier:0,a:e.a,note:"Similar question already answered ("+Math.round(sim*100)+"% match, slot gate passed)",conf:"cache",stages:[["Query embedding",emb],["Cache hit (slots match)",R.cacheOp],inf(R.infraLite)],src:e.src,noCache:1})}}
+ const rs=(note,a,src)=>fin(st,text,{tier:1,a,note,conf:"exact rule",stages:[["PII mask",0],["Query embedding",emb],["Cache (miss)",0],["Rules engine (hit)",0],inf(R.infraLite)],src:src||[]},P&&P.orig);
+ const l=text.toLowerCase(),claim=ex.claim||(P&&P.claim)||(follow?S.claim:null)||null,mon=" per month",lim=/limit|how much|maximum|\bmax\b|\bcap\b|allowed|allowance|entitle|up to|per night|per day|can i claim|eligible for/.test(l);
+ if(/deadline|last date|how many days|how long to (submit|claim)/.test(l)&&claim){const d=S.intl?45:claim==="medical"?60:/internet|mobile/.test(claim)?30:30;
+  return rs("Deadline answered from the rules table","Submit the claim within "+d+" days"+(claim==="medical"?" of the bill date.":S.intl?" of returning from the trip.":/internet|mobile/.test(claim)?" of the bill date.":" of the end of the trip."),["Policy table"]);}
+ if(/receipt/.test(l)&&ex.amount!==undefined){const med=claim==="medical";
+  return rs("Receipt rule applied to ₹ amount",med?"Yes. Medical claims need a receipt and a doctor’s prescription whatever the amount.":ex.amount>RULES.receipt?"Yes. A receipt is required for any single item above ₹500, and "+inr(ex.amount)+" is above that.":"No receipt is needed for items of ₹500 or less. You can self-declare them, up to ₹2,000 per month in total.",["Policy 7: Claim Process"]);}
+ if(/approv/.test(l)&&ex.amount!==undefined){const x=ex.amount;let a="";
+  if(x>RULES.preApprove)a+="Because the trip total is above ₹25,000, you need written manager pre-approval before booking. ";
+  a+=x<=RULES.preApprove?"A claim of "+inr(x)+" is approved by your manager within 5 working days.":x<=RULES.deptHead?"After the trip, a claim of "+inr(x)+" (above ₹25,000 and up to ₹1,00,000) needs department head approval.":"A claim of "+inr(x)+" (above ₹1,00,000) needs finance head approval.";
+  if(x>RULES.preApprove)a+=" Submit the claim within 30 days of the end of the trip.";
+  return rs("Approval route computed from amount thresholds",a,["Policy 2: Domestic Travel","Policy 7: Claim Process"]);}
+ if(ex.prob&&(claim==="medical"||/medical/.test(l)))return rs("Eligibility rule","Employees on probation are not eligible for medical reimbursement. They can claim travel, food, and internet and phone expenses.",["Policy 6: Medical"]);
+ const LIMITK=["hotel","conveyance","meal","client meal","internet","mobile","medical"];
+ if(claim&&LIMITK.includes(claim)&&(lim||P||follow||slotOnly&&P)){const g=S.grade,intl=S.intl===true;
+  if(claim==="client meal")return rs("Rules table lookup","Meals with clients are reimbursed up to ₹1,500 per person, with manager approval and the client names noted on the claim. Alcohol is never reimbursed.",["Policy 4: Food and Meals"]);
+  const needCity=claim==="hotel"&&!intl&&!S.cat,miss=[!g&&"your grade (L1 to L5)",needCity&&"the city"].filter(Boolean);
+  if(miss.length){st.P={claim,orig:P?P.orig:text};return fin(st,text,{tier:1,a:"Sure. To check your limit, I need "+miss.join(" and ")+".",note:"Guided flow: asking only for missing details",conf:"needs "+miss.length+" detail(s)",stages:[["PII mask",0],["Query embedding",emb],["Cache (skipped)",0],["Rules engine (needs slots)",0],inf(R.infraLite)],src:[],noCache:1});}
+  let a="",src=[];
+  if(claim==="hotel"){if(intl){a="International travel always needs department head pre-approval before booking. For "+g+" the hotel limit is USD "+RULES.hotelUsd[g]+" per night and the meal allowance is USD "+RULES.mealUsd[g]+" per day. Submit the claim within 45 days of returning.";src=["Policy 3: International Travel"]}
+   else{a=S.city+" is a "+(S.cat==="metro"?"metro":"non-metro")+" city, so the "+g+" hotel limit is "+inr(RULES.hotel[S.cat][g])+" per night including taxes. Items above ₹500 need a receipt.";src=["Policy 2: Domestic Travel"]}}
+  else if(claim==="conveyance"){a="The "+g+" local conveyance limit (cab, auto, metro) is "+inr(RULES.conv[g])+" per day.";src=["Policy 2: Domestic Travel"]}
+  else if(claim==="meal"){a=intl?"The "+g+" meal allowance abroad is USD "+RULES.mealUsd[g]+" per day.":"The "+g+" meal limit during domestic travel is "+inr(RULES.meal[g])+" per day, all meals together. Meals in your home city are not reimbursed.";src=[intl?"Policy 3: International Travel":"Policy 4: Food and Meals"]}
+  else if(claim==="internet"){a="The "+g+" internet allowance is "+inr(RULES.net[g])+mon+". The bill must be in your name.";src=["Policy 5: Internet and Phone"]}
+  else if(claim==="mobile"){a="The "+g+" mobile allowance is "+inr(RULES.mob[g])+mon+". The bill must be in your name.";src=["Policy 5: Internet and Phone"]}
+  else{a="The annual OPD limit for "+g+" is "+inr(RULES.med[g])+". A receipt and prescription are required for every medical claim. Medical claims are for confirmed employees only.";src=["Policy 6: Medical"]}
+  st.P=null;return rs("Answered by code from the policy table"+(follow?" (follow-up used stored details)":""),a,src);}
+ const r=retrieve(text+(S.claim&&toks.length<=1?" "+S.claim:"")),top=r[0],second=r[1],amb=second.sc>=.85*top.sc;
+ let order=r.slice(0,3);if(amb)order.sort((a,b)=>b.cov-a.cov||b.sc-a.sc);
+ const cov=order[0].cov;
+ if(cov<.25||(!dom&&cov<.5))return fin(st,text,{tier:4,a:"I’m not sure about that from the reimbursement policy, so I won’t guess. Please check the HR portal or contact HR.",note:"Low retrieval confidence, honest fallback",conf:Math.round(cov*100)+"% retrieval coverage",stages:[["PII mask",0],["Query embedding",emb],["Cache (miss)",0],["Retrieval (hybrid, k=3)",R.retr],inf(R.infraFull)],src:[]});
+ const ctxT=tok(order.map(x=>x.c.text).join(" ")),inT=110+ctxT+tok(text),big=cov<.5,ans=big?order.slice(0,2).map(x=>x.c.text).join("\n\n"):order[0].c.text,outT=Math.max(40,tok(ans));
+ const stg=[["PII mask",0],["Query embedding",emb],["Cache (miss)",0],["Rules engine (miss)",0],["Retrieval (hybrid, k=3)",R.retr],amb?["Rerank (scores close)",R.rerank]:["Rerank (skipped: clear scores)",0],["Context processing",R.ctx],["Small LLM ("+inT+" in / "+(big?30:outT)+" out)",inT*R.sIn+(big?30:outT)*R.sOut]];
+ if(big)stg.push(["Large LLM ("+inT+" in / "+outT+" out)",inT*R.lIn+outT*R.lOut]);stg.push(inf(R.infraFull));
+ st.P=null;
+ return fin(st,text,{tier:big?3:2,a:ans,note:big?"Routing confidence "+Math.round(cov*100)+"%: below threshold, escalated (large model would compose this)":"Retrieval answer, routing confidence "+Math.round(cov*100)+"%",conf:Math.round(cov*100)+"% coverage",stages:stg,src:[...new Set(order.slice(0,big?2:1).map(x=>x.c.src))],_ctx:ctxT},null,r);
+}
+function fin(st,text,o,orig,r){
+ const S=st.S,sig=[S.grade,S.cat,S.intl].join("|");
+ const hist=tok(st.H.join(" ")),r2=r||retrieve(text),c10=r2.slice(0,10).reduce((s,x)=>s+tok(x.c.text),0),outT=Math.max(60,tok(o.a));
+ const inT=120+c10+hist+tok(text),bL=inT*R.lIn+outT*R.lOut;
+ o.base=[["Query embedding",tok(text)*R.emb],["Retrieval (top-10, vector only)",R.retr],["Rerank (always on)",R.rerank],["Context (full history "+hist+" tok)",R.ctx],["Large LLM ("+inT+" in / "+outT+" out)",bL],["Infra + ingestion share",R.infraFull]];
+ o.cost=o.stages.reduce((s,x)=>s+x[1],0);o.bcost=o.base.reduce((s,x)=>s+x[1],0);
+ if(!o.noCache&&o.tier<=3&&o.tier>=1&&!/need/.test(o.conf)){const qs=new Set(ct((orig||text)+" "+(S.grade||"")+" "+(S.city||"")));st.cache.push({key:text.toLowerCase().replace(/[^a-z0-9₹ ]/g,"").trim(),q:qs,sig,a:o.a,src:o.src})}
+ st.H.push(text,o.a);return o;}
+//ENGINE_END
+const $=id=>document.getElementById(id),f4=n=>"₹"+n.toFixed(4),TN=["Semantic cache","Rules engine","Small LLM + RAG","Large LLM","Honest fallback"];
+let st=newState(),last=null,sumO=0,sumB=0,mix=[0,0,0,0,0];
+function msg(cls,text,o){const d=document.createElement("div");d.className="m "+cls;
+ if(o){const t=document.createElement("span");t.className="tag t"+o.tier;t.textContent="Tier "+o.tier+": "+TN[o.tier];d.appendChild(t);d.appendChild(document.createElement("br"))}
+ d.appendChild(document.createTextNode(text));
+ if(o&&o.src&&o.src.length){const s=document.createElement("span");s.className="src";s.textContent="Source: "+o.src.join(", ");d.appendChild(s)}
+ $("chat").appendChild(d);$("chat").scrollTop=1e9}
+const pad=(l,r,w)=>l+" "+".".repeat(Math.max(2,w-l.length-r.length-2))+" "+r;
+function receipt(){if(!last){$("rcpt").textContent="No message yet.";return}const W=44,on=$("opt").checked,o=last,
+ L=["REIMBURSEIQ · "+(on?"OPTIMIZED":"BASELINE STACK"),"“"+o.q.slice(0,36)+(o.q.length>36?"…":"")+"”","-".repeat(W)];
+ (on?o.stages:o.base).forEach(x=>L.push(pad(x[0],f4(x[1]),W)));
+ L.push("-".repeat(W),pad("TOTAL",f4(on?o.cost:o.bcost),W));
+ if(on)L.push("-".repeat(W),"WHAT IT DIDN’T COST",pad("Baseline path would cost",f4(o.bcost),W),pad("YOU SAVED",f4(o.bcost-o.cost),W));else L.push("","Switch Optimization ON to compare.");
+ $("rcpt").textContent=L.join("\n")}
+function side(){const o=last,S=st.S;
+ $("why").innerHTML="";[["Tier",TN[o.tier]],["Why",o.note],["Confidence",o.conf],["Sources",o.src.length?o.src.join(", "):"none"]].forEach(([k,v])=>{const d=document.createElement("div");const b=document.createElement("b");b.textContent=k+": ";d.appendChild(b);d.appendChild(document.createTextNode(v));$("why").appendChild(d)});
+ const sl=$("slots");sl.innerHTML="";const it=[S.claim&&"claim: "+S.claim,S.grade&&"grade: "+S.grade,S.city&&"city: "+S.city+(S.cat?" ("+(S.cat==="metro"?"metro":"non-metro")+")":""),S.intl!==undefined&&"trip: "+(S.intl?"international":"domestic")].filter(Boolean);
+ if(!it.length){const e=document.createElement("span");e.className="kv";e.textContent="empty";sl.appendChild(e)}
+ it.forEach(t=>{const s=document.createElement("span");s.className="slot";s.textContent=t;sl.appendChild(s)});
+ $("tO").textContent=f4(sumO);$("tB").textContent=f4(sumB);$("tS").textContent=f4(sumB-sumO);
+ $("mix").textContent="Tier mix: "+mix.map((n,i)=>"T"+i+" "+n).join(" · ")}
+function send(text){text=text.trim();if(!text)return;msg("u",text);$("inp").value="";
+ setTimeout(()=>{const o=process(st,text);o.q=text;last=o;sumO+=o.cost;sumB+=o.bcost;mix[o.tier]++;msg("b",o.a,o);receipt();side()},350)}
+function reset(){st=newState();last=null;sumO=sumB=0;mix=[0,0,0,0,0];$("chat").innerHTML="";
+ msg("b","Hi, I’m ReimburseIQ. Ask me about travel, meals, cab, internet and phone, medical claims, approvals or how to submit a claim.");
+ $("why").textContent="Ask a question to see the tier used.";$("slots").innerHTML='<span class="kv">empty</span>';$("tO").textContent=$("tB").textContent=$("tS").textContent="₹0.0000";$("mix").textContent="";receipt()}
+["Can I claim my hotel?","What is the cab limit for L2?","Do I need a receipt for a ₹300 taxi?","I’m on probation. Can I claim medical?","My trip will cost ₹30,000. What approvals do I need?","How do I file my income tax?"].forEach(t=>{const b=document.createElement("button");b.type="button";b.textContent=t;b.onclick=()=>send(t);$("chips").appendChild(b)});
+$("f").onsubmit=e=>{e.preventDefault();send($("inp").value)};$("newc").onclick=reset;$("opt").onchange=receipt;reset();
+</script>
+</body>
+</html>
